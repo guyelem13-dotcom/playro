@@ -1,0 +1,57 @@
+
+workflows:
+  playro-android:
+    name: PlayRO Android - Fixed 1000x
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+
+    environment:
+      java: 21
+      xcode: latest
+      ndk: r27
+      vars:
+        PLAYRO_BUILD: "1000x"
+        CARGO_BUILD_JOBS: "2"
+        PLAYRO_BUILD_JOBS: "2"
+        ANDROID_API: "31"
+        ANDROID_COMPILE_SDK: "36"
+        ANDROID_TARGET_SDK: "36"
+
+    scripts:
+      - name: Prepare Android environment
+        script: |
+          set -euo pipefail
+
+          export ANDROID_HOME="$HOME/Library/Android/sdk"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+
+          sdkmanager --install \
+            'platform-tools' \
+            'platforms;android-36' \
+            'build-tools;36.0.0'
+
+          yes | sdkmanager --licenses >/dev/null
+
+          export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+
+          rustup toolchain install 1.97.1 --profile minimal --target aarch64-linux-android
+          rustup default 1.97.1
+          cargo install cargo-ndk --locked
+
+          brew install cmake
+
+      - name: Verify rates and build APK
+        script: |
+          set -euo pipefail
+
+          grep -q 'F_PRS_Flags.*, 100000' ios/server-data/npc/custom/playro/server_settings.txt
+          grep -q 'Rates are intentionally fixed at 1000x' ios/server-data/npc/custom/playro/server_settings.txt
+
+          ./android/build.sh
+
+          test -s build/android/PlayRO-1000x-android.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify build/android/PlayRO-1000x-android.apk
+
+    artifacts:
+      - build/android/PlayRO-1000x-android.apk
