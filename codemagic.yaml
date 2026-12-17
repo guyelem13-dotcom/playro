@@ -47,6 +47,9 @@ workflows:
       - name: Verify rates and build APK
         script: |
           set -euo pipefail
+          
+          source "$HOME/.cargo/env"
+          export PATH="$HOME/.cargo/bin:$PATH"
 
           grep -q 'F_PRS_Flags.*, 100000' ios/server-data/npc/custom/playro/server_settings.txt
           grep -q 'Rates are intentionally fixed at 1000x' ios/server-data/npc/custom/playro/server_settings.txt
