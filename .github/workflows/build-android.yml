@@ -1,0 +1,95 @@
+name: Build PlayRO Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'android/**'
+      - 'client/**'
+      - 'server/**'
+      - 'ios/**'
+      - '.github/workflows/build-android.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    # Apple Silicon is required by this repository's Android packaging script (xcrun, sips, Darwin NDK tools).
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+          xcodebuild -version
+
+      - name: Install build dependencies
+        run: |
+          brew install cmake
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK and NDK packages
+        run: |
+          sdkmanager --install \
+            'platform-tools' \
+            'platforms;android-36' \
+            'build-tools;36.0.0' \
+            'ndk;27.2.12479018'
+          yes | sdkmanager --licenses >/dev/null
+          echo "ANDROID_HOME=$HOME/Library/Android/sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$HOME/Library/Android/sdk/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "ANDROID_COMPILE_SDK=36" >> "$GITHUB_ENV"
+          echo "ANDROID_BUILD_TOOLS=$HOME/Library/Android/sdk/build-tools/36.0.0" >> "$GITHUB_ENV"
+
+      - name: Install Rust Android build tools
+        shell: bash
+        run: |
+          export CARGO_HOME="$GITHUB_WORKSPACE/.cargo"
+          export RUSTUP_HOME="$GITHUB_WORKSPACE/.rustup"
+          mkdir -p "$CARGO_HOME" "$RUSTUP_HOME"
+          export PATH="$CARGO_HOME/bin:$PATH"
+          rustup toolchain install 1.97.1 --profile minimal --target aarch64-linux-android
+          rustup default 1.97.1
+          cargo install cargo-ndk --locked
+          echo "CARGO_HOME=$CARGO_HOME" >> "$GITHUB_ENV"
+          echo "RUSTUP_HOME=$RUSTUP_HOME" >> "$GITHUB_ENV"
+          echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
+          echo "CARGO_BUILD_JOBS=2" >> "$GITHUB_ENV"
+
+      - name: Verify fixed 1000x rates are in the build source
+        run: |
+          grep -q 'F_PRS_Flags.*, 100000' ios/server-data/npc/custom/playro/server_settings.txt
+          grep -q 'Rates are intentionally fixed at 1000x' ios/server-data/npc/custom/playro/server_settings.txt
+
+      - name: Build signed ARM64 APK
+        shell: bash
+        env:
+          PLAYRO_BUILD: 1000x
+          CARGO_BUILD_JOBS: 2
+          PLAYRO_BUILD_JOBS: 2
+          ANDROID_API: 31
+          ANDROID_TARGET_SDK: 36
+        run: |
+          ./android/build.sh
+          test -s build/android/PlayRO-1000x-android.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify build/android/PlayRO-1000x-android.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlayRO-1000x-Android-APK
+          path: build/android/PlayRO-1000x-android.apk
+          if-no-files-found: error
+          retention-days: 14

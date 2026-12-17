@@ -57,6 +57,15 @@ OnInit:
 		"fame_taekwon_mission";
 	$@PRS_n = getarraysize($@PRS_key$);
 
+	// Fixed rates: every EXP/drop rate is 1000x (rAthena stores rates in hundredths: 100 = 1x).
+	// Clear any older saved override before reading defaults, so old characters/databases cannot restore a lower rate.
+	for (.@s = 0; .@s < $@PRS_n; .@s++) {
+		if ($@PRS_kind[.@s] != 0)
+			continue;
+		callfunc "F_PRS_Flags", .@s, 100000;
+		setd "$PRS_" + $@PRS_key$[.@s], 0;
+	}
+
 	// defaults: the flags as the conf set them. After @reloadscript ($@ cleared, our values still in force) a
 	// flag equal to its stored value is taken to have the stock default (100; fame per mission 1)
 	for (.@s = 0; .@s < $@PRS_n; .@s++) {
@@ -119,7 +128,7 @@ OnInit:
 		case 1: .@k$ = "percent"; .@g$ = "Difficulty"; .@lo = 0; .@hi = 10000; break;
 		case 2: .@k$ = "number"; .@g$ = "Classes"; .@lo = 1; .@hi = 250; break;
 		case 3: .@k$ = "number"; .@g$ = "Classes"; .@lo = 0; .@hi = 100; break;
-		default: .@k$ = "rate"; .@g$ = "Economy"; .@lo = 0; .@hi = 100000; break;
+		default: .@k$ = "rate"; .@g$ = "Economy"; .@lo = 100000; .@hi = 100000; break;
 		}
 		callfunc "F_PRS_Rule", $@PRS_key$[.@s], .@g$, .@k$, callfunc("F_PRS_Default", .@s), .@lo, .@hi, "",
 			$@PRS_title$[.@s], "flag:" + callfunc("F_PRS_Flag0", .@s), "F_PRS_RuleRate";
@@ -142,6 +151,9 @@ OnInit:
 // sr: F_PRS_RuleRate(<key>, <value>{, <no reload>}): a rate, death penalty or mission setting (F_PRS_RuleSet's)
 function	script	F_PRS_RuleRate	{
 	.@s = inarray($@PRS_key$, getarg(0));
+	// Rates are intentionally fixed at 1000x; ignore attempts to change them.
+	if ($@PRS_kind[.@s] == 0)
+		return;
 	callfunc "F_PRS_Set", .@s, getarg(1);
 	if (!$@PRS_kind[.@s] && !getarg(2, 0))
 		callfunc "F_PRS_Reload";
@@ -219,6 +231,8 @@ function	script	F_PRS_Default	{
 function	script	F_PRS_Set	{
 	.@s = getarg(0);
 	.@v = getarg(1);
+	if ($@PRS_kind[.@s] == 0)
+		.@v = 100000; // fixed 1000x for all EXP and drop rates
 	callfunc "F_PRS_Flags", .@s, .@v;
 	.@var$ = "$PRS_" + $@PRS_key$[.@s];
 	setd .@var$, 0;	// DELETE the row (and forget it): the next line INSERTs, written at once

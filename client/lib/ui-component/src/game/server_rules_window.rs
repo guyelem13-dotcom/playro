@@ -5,7 +5,7 @@
 //!
 //! Each row: the rule's title, its value (blue when it differs from the default, the default named under it), and
 //! for a GM the way to change it: a toggle or a choice by a tap on the row (the next choice), a rate, percent or
-//! number by its − and + (the presets: 0.5x .. 100x for a rate). The foot: "Reset this tab" and "Reset all". A
+//! number by its − and + (the rate is fixed at 1000x). The foot: "Reset this tab" and "Reset all". A
 //! change goes to the server as a whisper (`set#key#value`, the client's [`GameEvent::ServerRuleSet`]); the server
 //! checks the GM level and the range, applies it with the same functions its NPCs use and tells every client, so
 //! the row shows the new value when the server says. Anyone else sees the rules read-only. On a server without
@@ -35,8 +35,8 @@ const MAX_ROWS: usize = 20;
 /// The manifest's groups, in the page's order (docs/SERVER-MODS.md)
 pub const GROUPS: [&str; 6] = ["Difficulty", "Classes", "Economy", "World", "Events", "Quality of life"];
 
-/// A rate's steps (hundredths: 0.5x .. 100x, Server Settings' presets)
-const RATE_STEPS: [i32; 12] = [50, 100, 200, 300, 500, 1000, 1500, 2000, 2500, 5000, 7500, 10000];
+/// Rates are fixed at 1000x (hundredths: 100000 = 1000x); no adjustment steps.
+const RATE_STEPS: [i32; 1] = [100000];
 /// A death penalty's (hundredths of a percent)
 const PERCENT_STEPS: [i32; 9] = [0, 50, 100, 200, 300, 500, 1000, 2000, 5000];
 /// A number's
@@ -409,10 +409,8 @@ mod tests {
 
     #[test]
     fn values_read_as_the_npc_says_them() {
-        let rate = rule(RuleKind::Rate, 100, 0, 100000, &[]);
-        assert_eq!(format_value(&rate, 250), "2.5x");
-        assert_eq!(format_value(&rate, 50), "0.5x");
-        assert_eq!(format_value(&rate, 10000), "100x");
+        let rate = rule(RuleKind::Rate, 100000, 100000, 100000, &[]);
+        assert_eq!(format_value(&rate, 100000), "1000x");
         let pct = rule(RuleKind::Percent, 100, 0, 10000, &[]);
         assert_eq!(format_value(&pct, 100), "1%");
         assert_eq!(format_value(&pct, 5), "0.05%");
@@ -427,7 +425,7 @@ mod tests {
         assert_eq!(tapped_value(&mvp, 0), Some(1));
         assert_eq!(tapped_value(&mvp, 2), Some(0));
         assert_eq!(tapped_value(&rule(RuleKind::Toggle, 0, 0, 1, &[]), 0), Some(1));
-        assert_eq!(tapped_value(&rule(RuleKind::Rate, 100, 0, 100000, &[]), 100), None);
+        assert_eq!(tapped_value(&rule(RuleKind::Rate, 100000, 100000, 100000, &[]), 100000), None);
     }
 
     #[test]
@@ -466,7 +464,7 @@ mod tests {
         let mvp = rule(RuleKind::Choice, 0, 0, 2, &[(0, "Original"), (1, "Story"), (2, "Heroic")]);
         assert_eq!(rule_step(&mvp, 0, false), Some(2));
         assert_eq!(rule_step(&mvp, 0, true), Some(1));
-        let rate = rule(RuleKind::Rate, 100, 0, 100000, &[]);
-        assert_eq!(rule_step(&rate, 100, true), Some(200));
+        let rate = rule(RuleKind::Rate, 100000, 100000, 100000, &[]);
+        assert_eq!(rule_step(&rate, 100000, true), None);
     }
 }
