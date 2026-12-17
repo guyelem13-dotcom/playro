@@ -20,7 +20,7 @@ workflows:
     scripts:
       - name: Prepare Android environment
         script: |
-          set -euo pipefail
+          set -eu
 
           export ANDROID_HOME="$HOME/Library/Android/sdk"
           export ANDROID_SDK_ROOT="$ANDROID_HOME"
