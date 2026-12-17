@@ -33,7 +33,7 @@ workflows:
 
           yes | sdkmanager --licenses >/dev/null
 
-                    export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
 
           brew install cmake
 
@@ -43,11 +43,11 @@ workflows:
           rustup toolchain install 1.97.1 --profile minimal --target aarch64-linux-android
           rustup default 1.97.1
           cargo install cargo-ndk --locked
-        
+
       - name: Verify rates and build APK
         script: |
           set -euo pipefail
-          
+
           source "$HOME/.cargo/env"
           export PATH="$HOME/.cargo/bin:$PATH"
 
@@ -61,3 +61,69 @@ workflows:
 
     artifacts:
       - build/android/PlayRO-1000x-android.apk
+
+  playro-gamedata:
+    name: PlayRO Game Data Package
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+
+    scripts:
+      - name: Prepare download environment
+        script: |
+          set -eu
+
+          python3 -m venv .venv-gamedata
+          source .venv-gamedata/bin/activate
+
+          python -m pip install --upgrade pip
+          python -m pip install gdown
+
+          mkdir -p data/client
+
+      - name: Download Ragnarok game files
+        script: |
+          set -eu
+
+          source .venv-gamedata/bin/activate
+
+          echo "Downloading data.grf..."
+
+          gdown --continue --retries 3 \
+            "https://drive.google.com/uc?id=1NMNxc0AU8rvVv850VhWt9HzdmRcHlzU0" \
+            -O data/client/data.grf
+
+          echo "Downloading official_data.grf..."
+
+          gdown --continue --retries 3 \
+            "https://drive.google.com/uc?id=19wknH6RP7xS7iYT1CWPNWWGOyFWNNJ0m" \
+            -O data/client/official_data.grf
+
+          echo "Checking downloaded files..."
+
+          test -s data/client/data.grf
+          test -s data/client/official_data.grf
+
+          DATA_SIZE=$(stat -f%z data/client/data.grf)
+          OFFICIAL_SIZE=$(stat -f%z data/client/official_data.grf)
+
+          echo "data.grf: $DATA_SIZE bytes"
+          echo "official_data.grf: $OFFICIAL_SIZE bytes"
+
+          test "$DATA_SIZE" -gt 3000000000
+          test "$OFFICIAL_SIZE" -gt 700000000
+
+      - name: Create PlayRO game data package
+        script: |
+          set -eu
+
+          python3 ios/scripts/build/gamedata.py make
+
+          echo "Checking generated package..."
+
+          ls -lh build/gamedata/cache/*/PlayRO-gamedata-g*.zip
+
+          test -n "$(find build/gamedata/cache -name 'PlayRO-gamedata-g*.zip' -type f)"
+
+    artifacts:
+      - build/gamedata/cache/*/PlayRO-gamedata-g*.zip
+      - build/gamedata/cache/*/PlayRO-gamedata-g*.zip.sha256
