@@ -33,16 +33,16 @@ workflows:
 
           yes | sdkmanager --licenses >/dev/null
 
-          export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
-
-          rustup toolchain install 1.97.1 --profile minimal --target aarch64-linux-android
-          rustup default 1.97.1
-          cargo install cargo-ndk --locked
+                    export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
 
           brew install cmake
 
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
           source "$HOME/.cargo/env"
+
+          rustup toolchain install 1.97.1 --profile minimal --target aarch64-linux-android
+          rustup default 1.97.1
+          cargo install cargo-ndk --locked
         
       - name: Verify rates and build APK
         script: |
